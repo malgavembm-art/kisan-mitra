@@ -204,16 +204,32 @@
     }
   });
 
+  function cleanMarkdown(text) {
+    if (!text) return '';
+    return String(text)
+      .replace(/^#{1,6}\s*/gm, '')
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/\*([^*]+)\*/g, '$1')
+      .replace(/`([^`]+)`/g, '$1')
+      .replace(/_([^_]+)_/g, '$1')
+      .replace(/^\s*[-*•]\s+/gm, '• ')
+      .replace(/[*#`_]+/g, '')
+      .replace(/[ \t]+/g, ' ')
+      .replace(/\n{3,}/g, '\n\n')
+      .trim();
+  }
+
   function speakText(text) {
-    if (!text) return;
+    const cleanText = cleanMarkdown(text);
+    if (!cleanText) return;
     if (window.AndroidVoice && typeof window.AndroidVoice.speak === 'function') {
-      window.AndroidVoice.speak(text);
+      window.AndroidVoice.speak(cleanText);
       $('btn-stop-speak').classList.remove('hidden');
       return;
     }
     if ('speechSynthesis' in window) {
       window.speechSynthesis.cancel();
-      const utter = new SpeechSynthesisUtterance(text);
+      const utter = new SpeechSynthesisUtterance(cleanText);
       utter.lang = 'hi-IN';
       utter.onend = () => $('btn-stop-speak').classList.add('hidden');
       window.speechSynthesis.speak(utter);
@@ -296,7 +312,8 @@
 1. संभावित रोग या कीट की पहचान
 2. स्प्रे (छिड़काव) द्वारा उपचार: दवा का नाम और 15 लीटर व 200 लीटर टंकी के लिए सटीक मात्रा
 3. ड्रिप सिंचाई (प्रति एकड़) द्वारा उपचार: खाद/दवा का नाम और प्रति एकड़ मात्रा
-4. सावधानियाँ और बचाव के उपाय`;
+4. सावधानियाँ और बचाव के उपाय
+किसी भी उत्तर में स्टार (*), हैश (#) या मार्कडाउन का उपयोग न करें, केवल साफ हिंदी में लिखें।`;
 
     const parts = [{ text: promptText }];
     if (compressedImageBase64) {
@@ -346,11 +363,12 @@
       clearTimeout(timeoutId);
       if (!text) throw (lastError || new Error('AI से कोई उत्तर प्राप्त नहीं हुआ।'));
 
-      lastDiagnosisText = text;
-      $('doctor-result').textContent = text;
+      const cleanedText = cleanMarkdown(text);
+      lastDiagnosisText = cleanedText;
+      $('doctor-result').textContent = cleanedText;
       if (autoSpeakNextAnswer) {
         autoSpeakNextAnswer = false;
-        speakText(text);
+        speakText(cleanedText);
       }
     } catch (err) {
       const msg = err.name === 'AbortError'
