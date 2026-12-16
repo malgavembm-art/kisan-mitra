@@ -235,8 +235,13 @@
   $('btn-stop-speak').addEventListener('click', stopSpeaking);
 
   // --- Gemini API with Dynamic ListModels + Fallback + 45s Timeout ---
-  async function discoverGeminiModel(apiKey) {
-    const fallbackModels = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+  async function getCandidateGeminiModels(apiKey) {
+    const fallbackModels = [
+      'gemini-2.5-flash-lite',
+      'gemini-2.0-flash',
+      'gemini-2.0-flash-lite',
+      'gemini-3-flash-preview'
+    ];
     try {
       const ctrl = new AbortController();
       const timer = setTimeout(() => ctrl.abort(), 10000);
@@ -244,17 +249,24 @@
         signal: ctrl.signal
       });
       clearTimeout(timer);
-      if (!res.ok) return fallbackModels[0];
+      if (!res.ok) return fallbackModels;
       const data = await res.json();
-      const models = (data.models || [])
+      const discovered = (data.models || [])
         .filter((m) => (m.supportedGenerationMethods || []).includes('generateContent'))
         .map((m) => m.name.replace(/^models\//, ''));
+      const ordered = [];
       for (const pref of fallbackModels) {
-        if (models.includes(pref)) return pref;
+        if (discovered.includes(pref) && !ordered.includes(pref)) ordered.push(pref);
       }
-      return models[0] || fallbackModels[0];
+      for (const m of discovered) {
+        if (!ordered.includes(m)) ordered.push(m);
+      }
+      for (const pref of fallbackModels) {
+        if (!ordered.includes(pref)) ordered.push(pref);
+      }
+      return ordered.length ? ordered : fallbackModels;
     } catch {
-      return fallbackModels[0];
+      return fallbackModels;
     }
   }
 
@@ -300,24 +312,39 @@
     const timeoutId = setTimeout(() => controller.abort(), 45000);
 
     try {
-      const model = await discoverGeminiModel(apiKey);
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts }] }),
-        signal: controller.signal
-      });
-      clearTimeout(timeoutId);
+      const models = await getCandidateGeminiModels(apiKey);
+      let text = null;
+      let lastError = null;
 
-      if (!response.ok) {
-        const errText = await response.text();
-        throw new Error(`API त्रुटि (${response.status}): ${errText.slice(0, 150)}`);
+      for (const model of models) {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const response = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts }] }),
+          signal: controller.signal
+        });
+
+        if (!response.ok) {
+          const errText = await response.text();
+          lastError = new Error(`API त्रुटि (${response.status}): ${errText.slice(0, 150)}`);
+          if (response.status === 404 || response.status === 400 || response.status === 429 || response.status >= 500) {
+            continue;
+          }
+          throw lastError;
+        }
+
+        const data = await response.json();
+        const candidateText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (candidateText) {
+          text = candidateText;
+          break;
+        }
+        lastError = new Error('AI से कोई उत्तर प्राप्त नहीं हुआ।');
       }
 
-      const data = await response.json();
-      const text = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error('AI से कोई उत्तर प्राप्त नहीं हुआ।');
+      clearTimeout(timeoutId);
+      if (!text) throw (lastError || new Error('AI से कोई उत्तर प्राप्त नहीं हुआ।'));
 
       lastDiagnosisText = text;
       $('doctor-result').textContent = text;
