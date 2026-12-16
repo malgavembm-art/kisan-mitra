@@ -6,6 +6,7 @@
 
   let compressedImageBase64 = null;
   let lastDiagnosisText = '';
+  let autoSpeakNextAnswer = false;
 
   // --- Offline Remedies Database ---
   const OFFLINE_REMEDIES = {
@@ -179,6 +180,8 @@
     if (text) {
       const input = $('symptom-input');
       input.value = input.value ? `${input.value} ${text}` : text;
+      autoSpeakNextAnswer = true;
+      runGeminiDiagnosis();
     }
   };
 
@@ -318,12 +321,20 @@
 
       lastDiagnosisText = text;
       $('doctor-result').textContent = text;
+      if (autoSpeakNextAnswer) {
+        autoSpeakNextAnswer = false;
+        speakText(text);
+      }
     } catch (err) {
       const msg = err.name === 'AbortError'
         ? 'समय समाप्त (45 सेकंड)। कृपया इंटरनेट जांचें या ऑफलाइन उपाय देखें।'
         : `त्रुटि: ${err.message}`;
       $('doctor-result').textContent = msg;
       lastDiagnosisText = msg;
+      if (autoSpeakNextAnswer) {
+        autoSpeakNextAnswer = false;
+        speakText(msg);
+      }
     } finally {
       clearTimeout(timeoutId);
       $('doctor-loading').classList.add('hidden');
@@ -339,6 +350,10 @@
     $('doctor-result-card').classList.remove('hidden');
     $('doctor-loading').classList.add('hidden');
     $('doctor-result').textContent = text;
+    if (autoSpeakNextAnswer) {
+      autoSpeakNextAnswer = false;
+      speakText(text);
+    }
   });
 
   // --- Weather Tab (wttr.in) ---
@@ -371,14 +386,22 @@
         advice = '☀️ तेज गर्मी है — छिड़काव केवल सुबह जल्दी या शाम को करें।';
       }
 
+      const weatherSummary = `${area} का मौसम: ${desc}। तापमान ${tempC} डिग्री सेल्सियस, नमी ${humidity} प्रतिशत, हवा ${windKmph} किलोमीटर प्रति घंटा, वर्षा ${precipMM} मिलीमीटर। खेती सलाह: ${advice}`;
+
       $('weather-content').innerHTML = `
         <div class="weather-box">
           <div>📍 <strong>${area}</strong> (${desc})</div>
           <div class="weather-temp">${tempC}°C</div>
           <div>💧 नमी: ${humidity}% | 💨 हवा: ${windKmph} km/h | 🌧️ वर्षा: ${precipMM} mm</div>
           <div class="weather-advice"><strong>खेती सलाह:</strong> ${advice}</div>
+          <div class="weather-speak-actions" style="margin-top: 10px; display: flex; gap: 8px;">
+            <button type="button" id="btn-weather-speak" class="btn btn-small">🔊 सुनें</button>
+            <button type="button" id="btn-weather-stop" class="btn btn-small">⏹️ रोकें</button>
+          </div>
         </div>
       `;
+      $('btn-weather-speak').addEventListener('click', () => speakText(weatherSummary));
+      $('btn-weather-stop').addEventListener('click', stopSpeaking);
     } catch (err) {
       $('weather-content').innerHTML = `<p class="hint">⚠️ मौसम लोड करने में समस्या: ${err.message}</p>`;
     } finally {
