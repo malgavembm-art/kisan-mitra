@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>किसान मित्र - Kisan Mitra</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-left">
+      <span class="logo-icon">🌾</span>
+      <div>
+        <h1>किसान मित्र</h1>
+        <p class="subtitle">आपका डिजिटल खेती साथी</p>
+      </div>
+    </div>
+    <button id="btn-settings" class="icon-btn" aria-label="सेटिंग्स">⚙️</button>
+  </header>
+
+  <main class="app-main">
+    <!-- Tab 1: फसल डॉक्टर -->
+    <section id="tab-doctor" class="tab-panel active">
+      <div class="card">
+        <h2>🩺 फसल डॉक्टर (AI + फोटो + वॉइस)</h2>
+        <p class="hint">फसल की फोटो अपलोड करें, बोलें या समस्या लिखें।</p>
+
+        <div class="form-group">
+          <label for="crop-select">फसल चुनें:</label>
+          <select id="crop-select">
+            <option value="गन्ना">गन्ना (Sugarcane)</option>
+            <option value="गेहूँ">गेहूँ (Wheat)</option>
+            <option value="धान">धान (Paddy/Rice)</option>
+            <option value="कपास">कपास (Cotton)</option>
+            <option value="सोयाबीन">सोयाबीन (Soybean)</option>
+            <option value="टमाटर">टमाटर (Tomato)</option>
+            <option value="प्याज">प्याज (Onion)</option>
+            <option value="अन्य">अन्य फसल</option>
+          </select>
+        </div>
+
+        <div class="photo-upload-box">
+          <input type="file" id="photo-input" accept="image/*" capture="environment" hidden />
+          <div class="photo-actions">
+            <button id="btn-camera" class="btn btn-secondary">📷 फोटो लें / चुनें</button>
+            <button id="btn-clear-photo" class="btn btn-outline hidden">❌ हटाएं</button>
+          </div>
+          <div id="photo-preview-wrap" class="photo-preview-wrap hidden">
+            <img id="photo-preview" alt="फसल की फोटो" />
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="symptom-input">लक्षण या समस्या लिखें / बोलें:</label>
+          <div class="voice-input-row">
+            <textarea id="symptom-input" rows="3" placeholder="जैसे: पत्तियों पर लाल धब्बे हैं, तने में कीड़ा लगा है..."></textarea>
+            <button id="btn-voice" class="btn btn-voice" title="बोलकर लिखें">🎤</button>
+          </div>
+        </div>
+
+        <div class="action-row">
+          <button id="btn-diagnose" class="btn btn-primary">🔍 जांच करें (AI)</button>
+          <button id="btn-offline-remedy" class="btn btn-secondary">📖 ऑफलाइन उपाय</button>
+        </div>
+      </div>
+
+      <div id="doctor-result-card" class="card result-card hidden">
+        <div class="result-header">
+          <h3>📋 जांच रिपोर्ट व उपचार</h3>
+          <div class="tts-controls">
+            <button id="btn-speak" class="btn btn-small">🔊 सुनें</button>
+            <button id="btn-stop-speak" class="btn btn-small btn-outline hidden">⏹️ रोकें</button>
+          </div>
+        </div>
+        <div id="doctor-loading" class="loading hidden">
+          <div class="spinner"></div>
+          <p>AI जांच कर रहा है, कृपया प्रतीक्षा करें...</p>
+        </div>
+        <div id="doctor-result" class="result-body"></div>
+      </div>
+    </section>
+
+    <!-- Tab 2: मौसम -->
+    <section id="tab-weather" class="tab-panel">
+      <div class="card">
+        <h2>🌤️ आज का मौसम व खेती सलाह</h2>
+        <div class="weather-search">
+          <input type="text" id="weather-city" placeholder="शहर/गांव का नाम (खाली छोड़ें: वर्तमान स्थान)" />
+          <button id="btn-weather-refresh" class="btn btn-primary">🔄 मौसम देखें</button>
+        </div>
+        <div id="weather-loading" class="loading hidden">
+          <div class="spinner"></div>
+          <p>मौसम की जानकारी लोड हो रही है...</p>
+        </div>
+        <div id="weather-content" class="weather-content"></div>
+      </div>
+    </section>
+
+    <!-- Tab 3: कैलकुलेटर -->
+    <section id="tab-calc" class="tab-panel">
+      <div class="card">
+        <h2>🧮 स्प्रे व ड्रिप सिंचाई कैलकुलेटर</h2>
+        <div class="calc-tabs">
+          <button class="calc-mode-btn active" data-mode="spray">🚿 स्प्रे (छिड़काव)</button>
+          <button class="calc-mode-btn" data-mode="drip">💧 ड्रिप सिंचाई</button>
+        </div>
+
+        <div id="calc-spray-panel" class="calc-panel">
+          <div class="form-group">
+            <label for="spray-tank">टंकी का आकार:</label>
+            <select id="spray-tank">
+              <option value="15">15 लीटर (पीठ वाली टंकी)</option>
+              <option value="200">200 लीटर (बड़ा ड्रम / ट्रैक्टर)</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="spray-dose">दवा की मात्रा (प्रति लीटर पानी में ml या ग्राम):</label>
+            <input type="number" id="spray-dose" value="2" min="0.1" step="0.1" />
+          </div>
+          <div class="form-group">
+            <label for="spray-tanks-count">कुल टंकियों की संख्या:</label>
+            <input type="number" id="spray-tanks-count" value="1" min="1" step="1" />
+          </div>
+          <button id="btn-calc-spray" class="btn btn-primary">हिसाब निकालें</button>
+          <div id="spray-result" class="calc-result"></div>
+        </div>
+
+        <div id="calc-drip-panel" class="calc-panel hidden">
+          <div class="form-group">
+            <label for="drip-acres">खेत का क्षेत्रफल (एकड़ में):</label>
+            <select id="drip-acres">
+              <option value="1">1 एकड़</option>
+              <option value="2">2 एकड़</option>
+              <option value="5">5 एकड़</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="drip-dose">खाद/दवा की मात्रा (प्रति एकड़ kg या लीटर):</label>
+            <input type="number" id="drip-dose" value="5" min="0.1" step="0.5" />
+          </div>
+          <div class="form-group">
+            <label for="drip-water">वेंचुरी/टैंक में पानी (लीटर):</label>
+            <input type="number" id="drip-water" value="200" min="50" step="50" />
+          </div>
+          <button id="btn-calc-drip" class="btn btn-primary">हिसाब निकालें</button>
+          <div id="drip-result" class="calc-result"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Tab 4: फसल कैलेंडर -->
+    <section id="tab-calendar" class="tab-panel">
+      <div class="card">
+        <h2>📅 फसल कैलेंडर (अवस्था अनुसार देखभाल)</h2>
+        <div class="form-group">
+          <label for="calendar-crop">फसल चुनें:</label>
+          <select id="calendar-crop">
+            <option value="गन्ना">गन्ना (Sugarcane)</option>
+            <option value="गेहूँ">गेहूँ (Wheat)</option>
+            <option value="धान">धान (Paddy)</option>
+            <option value="कपास">कपास (Cotton)</option>
+            <option value="सोयाबीन">सोयाबीन (Soybean)</option>
+            <option value="टमाटर">टमाटर (Tomato)</option>
+            <option value="प्याज">प्याज (Onion)</option>
+          </select>
+        </div>
+        <div id="calendar-stages" class="stages-list"></div>
+      </div>
+    </section>
+
+    <!-- Tab 5: खेती डायरी -->
+    <section id="tab-diary" class="tab-panel">
+      <div class="card">
+        <h2>📒 खेती डायरी (खर्च व कमाई)</h2>
+        <div class="diary-summary">
+          <div class="summary-box income">
+            <span>कुल कमाई</span>
+            <strong id="total-income">₹0</strong>
+          </div>
+          <div class="summary-box expense">
+            <span>कुल खर्च</span>
+            <strong id="total-expense">₹0</strong>
+          </div>
+          <div class="summary-box profit">
+            <span>शुद्ध लाभ/हानि</span>
+            <strong id="total-profit">₹0</strong>
+          </div>
+        </div>
+
+        <form id="diary-form" class="diary-form">
+          <div class="form-row">
+            <select id="diary-type">
+              <option value="expense">खर्च (-)</option>
+              <option value="income">कमाई (+)</option>
+            </select>
+            <input type="number" id="diary-amount" placeholder="राशि (₹)" min="1" required />
+          </div>
+          <div class="form-row">
+            <input type="text" id="diary-desc" placeholder="विवरण (जैसे: खाद, बीज, फसल बिक्री)" required />
+            <button type="submit" class="btn btn-primary">➕ जोड़ें</button>
+          </div>
+        </form>
+
+        <ul id="diary-list" class="diary-list"></ul>
+      </div>
+    </section>
+  </main>
+
+  <!-- Bottom Navigation -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" data-tab="tab-doctor">
+      <span>🩺</span>
+      <small>डॉक्टर</small>
+    </button>
+    <button class="nav-btn" data-tab="tab-weather">
+      <span>🌤️</span>
+      <small>मौसम</small>
+    </button>
+    <button class="nav-btn" data-tab="tab-calc">
+      <span>🧮</span>
+      <small>कैलकुलेटर</small>
+    </button>
+    <button class="nav-btn" data-tab="tab-calendar">
+      <span>📅</span>
+      <small>कैलेंडर</small>
+    </button>
+    <button class="nav-btn" data-tab="tab-diary">
+      <span>📒</span>
+      <small>डायरी</small>
+    </button>
+  </nav>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h3>⚙️ सेटिंग्स</h3>
+        <button id="btn-close-settings" class="icon-btn">✖️</button>
+      </div>
+      <div class="form-group">
+        <label for="gemini-api-key">Gemini API Key:</label>
+        <input type="password" id="gemini-api-key" placeholder="AIza..." />
+        <p class="hint">AI फसल डॉक्टर के लिए अपनी Google Gemini API Key दर्ज करें। यह केवल आपके फोन में सुरक्षित रहेगी।</p>
+      </div>
+      <button id="btn-save-settings" class="btn btn-primary full-width">💾 सेव करें</button>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
